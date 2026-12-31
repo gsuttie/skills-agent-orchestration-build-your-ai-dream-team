@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard">
+    <header class="dashboard-header">
+      <h1 class="dashboard-header__title">Project Pulse</h1>
+      <p class="dashboard-header__subtitle">A quick view of project owners, status, recent activity, and priority.</p>
+    </header>
+
+    <p class="dashboard-message dashboard-message--loading" role="status" aria-live="polite">Loading projects…</p>
+
+    <section class="project-grid" aria-label="Projects"></section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DATA_URL = "project-data.json";
+      var MISSING_TEXT = "Not specified";
+      var LONG_TEXT_LENGTH = 40;
+
+      var KNOWN_STATUSES = ["On Track", "At Risk", "Blocked", "Completed"];
+      var KNOWN_PRIORITIES = ["High", "Medium", "Low"];
+      var MESSAGE_MODIFIERS = ["loading", "empty", "error"];
+
+      var dashboardElement = document.querySelector(".dashboard");
+      var messageElement = document.querySelector(".dashboard-message");
+      var gridElement = document.querySelector(".project-grid");
+
+      function toSlug(value) {
+        return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      }
+
+      function readText(project, fieldName) {
+        var value = project[fieldName];
+        if (typeof value === "string" && value.trim() !== "") {
+          return value.trim();
+        }
+        return "";
+      }
+
+      function createElement(tagName, className, text) {
+        var element = document.createElement(tagName);
+        if (className) {
+          element.className = className;
+        }
+        if (text !== undefined) {
+          element.textContent = text;
+        }
+        return element;
+      }
+
+      function removeChildren(element) {
+        while (element.firstChild) {
+          element.removeChild(element.firstChild);
+        }
+      }
+
+      /* kind: "loading" | "empty" | "error" | "" (neutral) */
+      function showMessage(text, kind) {
+        MESSAGE_MODIFIERS.forEach(function (modifier) {
+          messageElement.classList.remove("dashboard-message--" + modifier);
+        });
+        if (kind) {
+          messageElement.classList.add("dashboard-message--" + kind);
+        }
+        messageElement.textContent = text;
+        messageElement.hidden = false;
+      }
+
+      function hideMessage() {
+        showMessage("", "");
+        messageElement.hidden = true;
+      }
+
+      function removeSummary() {
+        var existingSummary = document.querySelector(".dashboard-summary");
+        if (existingSummary) {
+          existingSummary.parentNode.removeChild(existingSummary);
+        }
+      }
+
+      /* Badge text is visible; a visually hidden prefix names the field for screen readers. */
+      function createBadge(kind, value, knownValues, visibleSuffix) {
+        var badge = createElement("span", "badge");
+        if (value && knownValues.indexOf(value) !== -1) {
+          badge.classList.add("badge--" + kind + "-" + toSlug(value));
+        }
+        var fieldLabel = kind === "status" ? "Status: " : "Priority: ";
+        badge.appendChild(createElement("span", "visually-hidden", fieldLabel));
+        badge.appendChild(document.createTextNode((value || MISSING_TEXT) + visibleSuffix));
+        return badge;
+      }
+
+      function createField(labelText, valueText, extraValueClass, isStacked) {
+        var field = createElement("div", "project-card__field");
+        if (isStacked) {
+          field.classList.add("project-card__field--stacked");
+        }
+        field.appendChild(createElement("dt", "project-card__label", labelText));
+        var value = createElement("dd", "project-card__value", valueText);
+        if (extraValueClass) {
+          value.classList.add(extraValueClass);
+        }
+        field.appendChild(value);
+        return field;
+      }
+
+      function createProjectCard(project) {
+        var name = readText(project, "name");
+        var owner = readText(project, "owner");
+        var status = readText(project, "status");
+        var priority = readText(project, "priority");
+        var recentActivity = readText(project, "recentActivity");
+        var summary = readText(project, "summary");
+
+        var card = createElement("article", "project-card");
+        if (status && KNOWN_STATUSES.indexOf(status) !== -1) {
+          card.classList.add("project-card--status-" + toSlug(status));
+        }
+
+        var header = createElement("div", "project-card__header");
+        header.appendChild(createElement("h2", "project-card__title", name || "Untitled project"));
+        var badges = createElement("div", "project-card__badges");
+        badges.appendChild(createBadge("status", status, KNOWN_STATUSES, ""));
+        badges.appendChild(createBadge("priority", priority, KNOWN_PRIORITIES, " priority"));
+        header.appendChild(badges);
+        card.appendChild(header);
+
+        if (summary) {
+          card.appendChild(createElement("p", "project-card__summary", summary));
+        }
+
+        var meta = createElement("dl", "project-card__meta");
+        meta.appendChild(createField("Owner", owner || MISSING_TEXT, "project-card__owner", false));
+        meta.appendChild(createField("Status", status || MISSING_TEXT, "", false));
+        meta.appendChild(createField("Priority", priority || MISSING_TEXT, "", false));
+        var activityText = recentActivity || MISSING_TEXT;
+        meta.appendChild(createField(
+          "Recent activity",
+          activityText,
+          "project-card__activity",
+          activityText.length > LONG_TEXT_LENGTH
+        ));
+        card.appendChild(meta);
+
+        return card;
+      }
+
+      function createSummaryItem(modifier, count, labelText) {
+        var item = createElement("li", "dashboard-summary__item dashboard-summary__item--" + modifier);
+        item.appendChild(createElement("span", "dashboard-summary__count", String(count)));
+        item.appendChild(createElement("span", "dashboard-summary__label", labelText));
+        return item;
+      }
+
+      function renderSummary(projects) {
+        removeSummary();
+
+        var counts = {};
+        KNOWN_STATUSES.forEach(function (status) { counts[status] = 0; });
+        projects.forEach(function (project) {
+          var status = readText(project, "status");
+          if (Object.prototype.hasOwnProperty.call(counts, status)) {
+            counts[status] += 1;
+          }
+        });
+
+        var summaryList = createElement("ul", "dashboard-summary");
+        summaryList.setAttribute("aria-label", "Project counts by status");
+        summaryList.appendChild(createSummaryItem("total", projects.length, "Total projects"));
+        KNOWN_STATUSES.forEach(function (status) {
+          summaryList.appendChild(createSummaryItem(toSlug(status), counts[status], status));
+        });
+
+        dashboardElement.insertBefore(summaryList, messageElement);
+      }
+
+      function renderProjects(projects) {
+        removeChildren(gridElement);
+
+        var validProjects = projects.filter(function (project) {
+          return project !== null && typeof project === "object" && !Array.isArray(project);
+        });
+
+        if (validProjects.length === 0) {
+          removeSummary();
+          showMessage("No projects to show yet. Add projects to project-data.json to see them here.", "empty");
+          return;
+        }
+
+        renderSummary(validProjects);
+        validProjects.forEach(function (project) {
+          gridElement.appendChild(createProjectCard(project));
+        });
+
+        var skipped = projects.length - validProjects.length;
+        if (skipped > 0) {
+          showMessage("Skipped " + skipped + " project entr" + (skipped === 1 ? "y" : "ies") + " with invalid data.", "error");
+        } else {
+          hideMessage();
+        }
+      }
+
+      function loadProjects() {
+        showMessage("Loading projects…", "loading");
+
+        fetch(DATA_URL)
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("Could not load " + DATA_URL + " (HTTP " + response.status + ").");
+            }
+            return response.json().catch(function () {
+              throw new Error(DATA_URL + " is not valid JSON.");
+            });
+          })
+          .then(function (data) {
+            if (!data || typeof data !== "object" || !Array.isArray(data.projects)) {
+              throw new Error(DATA_URL + " must contain a \"projects\" array.");
+            }
+            renderProjects(data.projects);
+          })
+          .catch(function (error) {
+            removeSummary();
+            removeChildren(gridElement);
+            var detail = error instanceof TypeError
+              ? "Could not reach " + DATA_URL + "."
+              : error.message;
+            showMessage(
+              "Unable to load projects. " + detail +
+              " Make sure the dashboard is served over HTTP (for example, use the \"Run Project Pulse Dashboard\" launch configuration) rather than opened as a file.",
+              "error"
+            );
+          });
+      }
+
+      loadProjects();
+    })();
+  </script>
+</body>
+</html>

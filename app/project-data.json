@@ -1,0 +1,51 @@
+{
+  "projects": [
+    {
+      "name": "Docs Site Refresh",
+      "owner": "Mona Lisa Octocat",
+      "status": "On Track",
+      "recentActivity": "Merged new navigation sidebar and updated getting-started guide",
+      "priority": "High",
+      "summary": "Modernize the documentation site with clearer navigation, search, and refreshed tutorials for new contributors."
+    },
+    {
+      "name": "CI Pipeline Speedup",
+      "owner": "Hubot",
+      "status": "At Risk",
+      "recentActivity": "Cache migration delayed while runner images are rebuilt",
+      "priority": "High",
+      "summary": "Cut average pull request build time in half by parallelizing tests and caching dependencies."
+    },
+    {
+      "name": "Accessibility Audit",
+      "owner": "Ada Lovelace",
+      "status": "Blocked",
+      "recentActivity": "Waiting on design tokens for the updated color palette",
+      "priority": "Medium",
+      "summary": "Review core pages against WCAG 2.2 AA and fix contrast, focus, and screen reader issues."
+    },
+    {
+      "name": "Contributor Onboarding Bot",
+      "owner": "Grace Hopper",
+      "status": "Completed",
+      "recentActivity": "Shipped welcome messages and first-issue suggestions to all repositories",
+      "priority": "Low",
+      "summary": "Automatically greet first-time contributors and point them to good first issues."
+    },
+    {
+      "name": "Release Notes Generator",
+      "owner": "Linus Byte",
+      "status": "On Track",
+      "recentActivity": "Drafted changelog template and labeled the last three releases",
+      "priority": "Medium"
+    },
+    {
+      "name": "Community Metrics Dashboard",
+      "owner": "Margaret Hamilton",
+      "status": "At Risk",
+      "recentActivity": "API rate limits are slowing the nightly data import",
+      "priority": "Low",
+      "summary": "Track issue response times, contributor growth, and discussion activity in one view."
+    }
+  ]
+}
